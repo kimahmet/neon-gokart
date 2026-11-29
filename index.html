@@ -29,7 +29,7 @@ const hsl=(h,s,l,a=1)=>`hsla(${((h%360)+360)%360},${s}%,${l}%,${a})`;
 function angDiff(a,b){let d=(b-a)%TAU;if(d>Math.PI)d-=TAU;if(d<-Math.PI)d+=TAU;return d;}
 function fmt(t){if(t==null||!isFinite(t))return '-:--.--';const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(2);}
 const store={get(k,d){try{const v=localStorage.getItem('ngk_'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem('ngk_'+k,JSON.stringify(v));}catch(e){}}};
-const settings=Object.assign({music:true,sfx:true,bot:false,view:'fps',sky:'cyber',laps:3},store.get('settings',{}));
+const settings=Object.assign({music:true,sfx:true,bot:false,view:'fps',sky:'cyber',laps:3,tut:false},store.get('settings',{}));
 if(![1,3,5].includes(settings.laps))settings.laps=3;
 const records=store.get('records2',{})||{};
 // v1 kept one best race time (5 laps); race times are now kept per lap count
@@ -39,19 +39,21 @@ for(const k in records){const v=records[k];if(v&&v.total!=null){if(v.total5==nul
 const BOT_LAT=1900,BOT_DEC=900;
 //#TRACKS-BEGIN
 const HW=75,STEP=10;
+// ids end in _s since the esses changed the layouts: older best laps and ghosts no longer match.
 // Stylised layouts, clockwise, start/finish at the first point. len = real length (km) x ~1700 units.
 const TRACK_DEFS=[
- {id:'monaco',name:'MONACO',sub:'CIRCUIT DE MONACO · 3.34 KM',hue:322,len:7125,pts:[[20,60],[28,54],[36,49],[42,47],[46,44],[50,38],[55,31],[60,25],[65,21],[71,21],[75,24],[77,30],[76,36],[72,39],[70,43],[73,47],[78,49],[82,53],[82,59],[78,63],[70,65],[60,66],[52,66],[48,69],[44,67],[38,68],[33,72],[29,70],[25,73],[19,75],[13,72],[12,66],[15,62]]},
- {id:'silverstone',name:'SILVERSTONE',sub:'GREAT BRITAIN · 5.89 KM',hue:158,len:12000,pts:[[84,30],[86,45],[86,58],[82,66],[76,72],[72,78],[66,80],[62,76],[58,72],[46,74],[34,76],[26,78],[20,74],[18,68],[20,60],[22,50],[28,42],[26,36],[32,30],[48,22],[64,16],[74,12],[80,14],[82,20],[80,26]]},
- {id:'monza',name:'MONZA',sub:'AUTODROMO NAZIONALE · 5.79 KM',hue:36,len:11750,pts:[[70,80],[55,80],[40,80],[24,80],[16,80],[12,77],[8,77],[4,70],[2,60],[3,50],[6,44],[9,42],[9,38],[12,30],[16,24],[22,20],[28,20],[32,24],[40,34],[48,42],[52,45],[55,50],[58,51],[66,54],[76,58],[84,62],[90,66],[93,72],[90,78],[84,80]]}
+ {id:'monaco_s',name:'MONACO',sub:'CIRCUIT DE MONACO · 3.34 KM',hue:322,len:7125,pts:[[20,60],[28,54],[36,49],[42,47],[46,44],[50,38],[55,31],[60,25],[65,21],[71,21],[75,24],[77,30],[76,36],[72,39],[70,43],[73,47],[78,49],[82,53],[82,59],[78,63],[70,65],[60,66],[52,66],[48,69],[44,67],[38,68],[33,72],[29,70],[25,73],[19,75],[13,72],[12,66],[15,62]]},
+ {id:'silverstone_s',name:'SILVERSTONE',sub:'GREAT BRITAIN · 5.89 KM',hue:158,len:12000,pts:[[84,30],[86,45],[86,58],[82,66],[76,72],[72,78],[66,80],[62,76],[58,72],[46,74],[34,76],[26,78],[20,74],[18,68],[20,60],[22,50],[28,42],[26,36],[32,30],[48,22],[64,16],[74,12],[80,14],[82,20],[80,26]]},
+ {id:'monza_s',name:'MONZA',sub:'AUTODROMO NAZIONALE · 5.79 KM',hue:36,len:11750,pts:[[70,80],[55,80],[40,80],[24,80],[16,80],[12,77],[8,77],[4,70],[2,60],[3,50],[6,44],[9,42],[9,38],[12,30],[16,24],[22,20],[28,20],[32,24],[40,34],[48,42],[52,45],[55,50],[58,51],[66,54],[76,58],[84,62],[90,66],[93,72],[90,78],[84,80]]}
 ];
+// tutorial only, never listed on the track select: a short loop with a sweeper, a hairpin and a chicane
+const TUT_DEF={id:'tutorial',name:'TUTORIAL',sub:'',hue:200,len:6000,pts:[[70,86],[55,86],[40,86],[25,86],[15,80],[12,65],[12,45],[16,28],[30,18],[50,18],[62,26],[62,40],[52,48],[55,58],[70,62],[84,58],[92,68],[88,80],[80,86]]};
 function buildTrack(d){
  let p=d.pts.map(a=>({x:a[0],y:a[1]}));
  for(let it=0;it<4;it++){const q=[];for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];q.push({x:a.x*.75+b.x*.25,y:a.y*.75+b.y*.25},{x:a.x*.25+b.x*.75,y:a.y*.25+b.y*.75});}p=q;}
  let L=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];L+=Math.hypot(b.x-a.x,b.y-a.y);}
  const sc=d.len/L;p=p.map(v=>({x:v.x*sc,y:v.y*sc}));
- const P=[];let carry=0;
- for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];const sl=Math.hypot(b.x-a.x,b.y-a.y);let t=carry;while(t<sl){P.push({x:a.x+(b.x-a.x)*t/sl,y:a.y+(b.y-a.y)*t/sl});t+=STEP;}carry=t-sl;}
+ const P=esses(resample(p));
  const N=P.length,tx=new Float32Array(N),ty=new Float32Array(N),nx=new Float32Array(N),ny=new Float32Array(N),k=new Float32Array(N);
  for(let i=0;i<N;i++){const a=P[(i-1+N)%N],b=P[(i+1)%N];const dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1;tx[i]=dx/l;ty[i]=dy/l;nx[i]=-ty[i];ny[i]=tx[i];}
  for(let i=0;i<N;i++){const j1=(i-4+N)%N,j2=(i+4)%N;const cr=tx[j1]*ty[j2]-ty[j1]*tx[j2];k[i]=Math.asin(clamp(cr,-1,1))/(8*STEP);}
@@ -71,11 +73,46 @@ function buildTrack(d){
  for(let i=0;i<N;i++)lv[i]=Math.min(3000,Math.sqrt(BOT_LAT/Math.max(Math.abs(lk[i]),1e-5)));
  for(let pass=0;pass<2;pass++)for(let i=N-1;i>=0;i--){const j=(i+1)%N;lv[i]=Math.min(lv[i],Math.sqrt(lv[j]*lv[j]+2*BOT_DEC*lds[i]));}
  let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;for(const v of P){minX=Math.min(minX,v.x);minY=Math.min(minY,v.y);maxX=Math.max(maxX,v.x);maxY=Math.max(maxY,v.y);}
- return Object.assign({},d,{N,P,tx,ty,nx,ny,k,apex,off,LX,LY,lds,lh,lk,lv,minX,minY,maxX,maxY});
+ return Object.assign({},d,{N,P,tx,ty,nx,ny,k,apex,off,LX,LY,lds,lh,lk,lv,minX,minY,maxX,maxY,corners:paceNotes(N,k)});
+}
+function resample(p){const P=[];let carry=0;
+ for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];const sl=Math.hypot(b.x-a.x,b.y-a.y);let t=carry;while(t<sl){P.push({x:a.x+(b.x-a.x)*t/sl,y:a.y+(b.y-a.y)*t/sl});t+=STEP;}carry=t-sl;}
+ return P;}
+// long straights get gentle esses: from afar the circuit keeps its real shape, up close there is something to drive.
+// A straight longer than ESS_MIN samples (away from the start line) is bent sideways by up to ESS_A, one half-wave per ESS_HALF units.
+const ESS_K=1/900,ESS_MIN=60,ESS_A=50,ESS_HALF=380,ESS_START=40,ESS_END=15;
+function esses(P){
+ const N=P.length,nx=new Float32Array(N),ny=new Float32Array(N),flat=new Uint8Array(N);
+ for(let i=0;i<N;i++){const a=P[(i-1+N)%N],b=P[(i+1)%N],l=Math.hypot(b.x-a.x,b.y-a.y)||1;nx[i]=-(b.y-a.y)/l;ny[i]=(b.x-a.x)/l;}
+ for(let i=0;i<N;i++){const a=P[(i-4+N)%N],b=P[i],c=P[(i+4)%N],ux=b.x-a.x,uy=b.y-a.y,vx=c.x-b.x,vy=c.y-b.y;
+  const turn=Math.abs(Math.atan2(ux*vy-uy*vx,ux*vx+uy*vy));flat[i]=turn/(8*STEP)<ESS_K&&Math.min(i,N-i)>ESS_START?1:0;}
+ let z=0;while(z<N&&flat[z])z++;if(z>=N)return P;   // scan from a bend so no straight wraps the array end
+ const Q=P.map(v=>({x:v.x,y:v.y}));let run=[];
+ const bend=()=>{const n=run.length;if(n>=ESS_MIN){const L=n-2*ESS_END,h=Math.max(1,Math.round(L*STEP/ESS_HALF));
+  for(let j=ESS_END;j<n-ESS_END;j++){const t=(j-ESS_END)/L,o=ESS_A*Math.sin(Math.PI*h*t)*Math.sin(Math.PI*t),i=run[j];Q[i].x+=nx[i]*o;Q[i].y+=ny[i]*o;}}run=[];};
+ for(let j=1;j<=N;j++){const i=(z+j)%N;if(flat[i])run.push(i);else bend();}
+ return resample(Q);
+}
+// rally pace notes: a corner is a run of curvature in one direction (s = entry, a = tightest point, e = exit, dir 1 = right).
+// Severity 1 (hairpin) .. 6 (nearly flat) comes from the tightest radius; PACE_R holds the radius limits for 1..5.
+const PACE_K=1/900,PACE_TURN=.35,PACE_R=[110,170,250,360,520];
+function paceNotes(N,k){
+ let z=0;while(z<N&&Math.abs(k[z])>=PACE_K)z++;   // scan from a straight sample so no corner wraps the start line
+ const out=[];let run=null;
+ const close=()=>{if(!run)return;const prev=out[out.length-1];
+  // two runs the same way with a short straight between are one corner
+  if(prev&&prev.dir===run.dir&&(run.s-prev.e+N)%N<8){prev.e=run.e;prev.turn+=run.turn;if(run.mk>prev.mk){prev.mk=run.mk;prev.a=run.a;}}
+  else out.push(run);run=null;};
+ for(let j=0;j<=N;j++){const i=(z+j)%N,v=k[i],sg=Math.sign(v);
+  if(Math.abs(v)<PACE_K||(run&&sg!==run.dir)){close();if(Math.abs(v)<PACE_K)continue;}
+  if(!run)run={s:i,e:i,a:i,dir:sg,mk:0,turn:0};
+  run.e=i;run.turn+=Math.abs(v)*STEP;if(Math.abs(v)>run.mk){run.mk=Math.abs(v);run.a=i;}}
+ close();
+ return out.filter(c=>c.turn>=PACE_TURN).map(c=>{const rad=1/c.mk;let sev=1;while(sev<6&&rad>=PACE_R[sev-1])sev++;return{s:c.s,a:c.a,e:c.e,dir:c.dir,sev,turn:c.turn};});
 }
 //#TRACKS-END
-const TRACKS=TRACK_DEFS.map(buildTrack);
-for(const T of TRACKS){const pa=new Path2D();pa.moveTo(T.P[0].x,T.P[0].y);for(let i=1;i<T.N;i++)pa.lineTo(T.P[i].x,T.P[i].y);pa.closePath();T.path=pa;
+const TRACKS=TRACK_DEFS.map(buildTrack),TUT=buildTrack(TUT_DEF);
+for(const T of [...TRACKS,TUT]){const pa=new Path2D();pa.moveTo(T.P[0].x,T.P[0].y);for(let i=1;i<T.N;i++)pa.lineTo(T.P[i].x,T.P[i].y);pa.closePath();T.path=pa;
  const lp=new Path2D();lp.moveTo(T.LX[0],T.LY[0]);for(let i=1;i<T.N;i++)lp.lineTo(T.LX[i],T.LY[i]);lp.closePath();T.linePath=lp;}
 const SLOTS=TRACKS.length+1; // last slot: future track
 
@@ -194,12 +231,13 @@ function beat(){if(A.mus&&settings.music&&A.C.state==='running')return((A.C.curr
 
 // ---------- race ----------
 function newRace(ti,quick){
- const T=TRACKS[ti],i0=4,rec=records[T.id]||{};
+ const tut=ti<0,T=tut?TUT:TRACKS[ti],i0=4,rec=records[T.id]||{};
  R={T,ti,x:T.P[i0].x,y:T.P[i0].y,h:Math.atan2(T.ty[i0],T.tx[i0]),vx:0,vy:0,F:0,charge:0,lvl:0,drift:false,dDir:0,beta:0,boost:0,
   idx:i0,prog:i0,lapsDone:0,lapStart:0,time:0,laps:[],count:3.2,phase:'count',hitCool:0,cleanLap:true,shake:0,flash:0,
   trail:[],parts:[],pops:[],apexHit:new Set(),best:rec.lap==null?null:rec.lap,fin:0,total:0,newLap:false,newTotal:false,thr:0,st:0,br:false,hDir:0,holdT:0,onLine:0,place:0,bot:null,sts:0,wallGrip:0,assist:ASSIST_MIN,assistOn:0,
-  lapsN:settings.laps,combo:0,wallT:0,nearT:0,ghostBuf:[],splits:[],delta:0,deltaT:0,deltaLap:false,kick:0,white:0,fk:0};
- if(settings.bot){R.x-=T.nx[i0]*24;R.y-=T.ny[i0]*24;R.bot={s:i0,s0:i0,lat0:24,v:0,F:0,slip:0,x:0,y:0,h:R.h,done:false,total:null};placeBot(0);}
+  tut,tutStep:0,tutT:0,tutL:false,tutR:false,tutA:0,apexN:0,boosted:false,
+  lapsN:tut?99:settings.laps,combo:0,wallT:0,nearT:0,ghostBuf:[],splits:[],delta:0,deltaT:0,deltaLap:false,kick:0,white:0,fk:0};
+ if(settings.bot&&!tut){R.x-=T.nx[i0]*24;R.y-=T.ny[i0]*24;R.bot={s:i0,s0:i0,lat0:24,v:0,F:0,slip:0,x:0,y:0,h:R.h,done:false,total:null};placeBot(0);}
  R.camA=R.h;R.camX=R.x;R.camY=R.y;R.fyaw=R.fyawP=R.h;R.px=R.x;R.py=R.y;
  if(quick)R.count=0;   // instant retry: no countdown
 }
@@ -225,6 +263,22 @@ function stepBot(dt){
 }
 function startRace(ti,quick){newRace(ti,quick);G.state='race';G.overlay=null;ptr.left=ptr.right=null;}
 function restart(){if(R)startRace(R.ti,true);}
+// one-time tutorial after the first TAP TO START; marked as seen when it starts, so quitting halfway never shows it again
+const TUT_STEPS=[['TAP LEFT OR RIGHT TO STEER','LEFT HALF = LEFT  ·  RIGHT HALF = RIGHT'],['HOLD ONE SIDE TO DRIFT','KEEP HOLDING UNTIL THE SPARKS CHANGE COLOUR'],
+ ['LET GO TO BOOST','A LONGER DRIFT GIVES A BIGGER BOOST'],['HIT AN APEX DOT','CUT THE INSIDE OF A CORNER'],
+ ['READ THE CORNER CALLS','TOP: ARROW = DIRECTION  ·  1 HAIRPIN … 6 FLAT'],['TUTORIAL COMPLETE','GOOD LUCK']];
+function startTutorial(){settings.tut=true;store.set('settings',settings);startRace(-1);}
+function leaveTitle(){if(settings.tut)goSelect();else startTutorial();}
+function endTutorial(){G.state='select';G.overlay=null;}
+function tutTick(dt,inp){const r=R,s0=r.tutStep;r.tutT+=dt;r.tutL=r.tutL||inp.L;r.tutR=r.tutR||inp.R;
+ if(s0===0&&r.tutL&&r.tutR)r.tutStep++;
+ else if(s0===1&&r.drift&&r.lvl>=1){r.tutStep++;r.boosted=false;}
+ else if(s0===2){if(r.boosted)r.tutStep++;else if(!r.drift)r.tutStep=1;}   // let go too early: drift again
+ else if(s0===3&&r.apexN>r.tutA)r.tutStep++;
+ else if(s0===4&&r.tutT>5)r.tutStep++;
+ else if(s0===5&&r.tutT>2.5){endTutorial();return;}
+ if(r.tutStep!==s0){r.tutT=0;r.tutA=r.apexN;if(r.tutStep>s0){pop('NICE!','#3dff9a',.9);sLap();}}
+}
 // combo: every apex, boost and close call in a row without riding a wall adds 10%, up to x2
 const mult=()=>1+Math.min(R.combo,10)*.1;
 function comboBreak(){const r=R;if(r.combo>=3){pop('COMBO '+r.combo+' LOST','#ff4d6d',.9);sDrop();}r.combo=0;}
@@ -245,7 +299,7 @@ function readInput(){
 function endDrift(reward){
  const r=R;if(!r.drift)return;const L=r.lvl;r.drift=false;r.lvl=0;r.charge=0;
  if(reward&&L>0){r.boost=[0,.5,.85,1.3][L];const fx=Math.cos(r.h),fy=Math.sin(r.h);const m=mult();r.vx+=fx*70*L*m;r.vy+=fy*70*L*m;r.F=Math.min(1,r.F+.015*L*m);r.combo++;
-  pop(['','BOOST','SUPER BOOST','ULTRA BOOST'][L],LVLC[L]);sBoost(L);
+  r.boosted=true;pop(['','BOOST','SUPER BOOST','ULTRA BOOST'][L],LVLC[L]);sBoost(L);
   for(let i=0;i<14*L;i++){const a=r.h+Math.PI+(Math.random()-.5)*1.2,s=150+Math.random()*250;spawn(r.x-fx*12,r.y-fy*12,Math.cos(a)*s,Math.sin(a)*s,.5,LVLC[L],4);}}
 }
 // camera follows the road ahead, not the steering
@@ -345,7 +399,7 @@ function stepRace(dt){
  r.trail.push({x:r.x-fx*12,y:r.y-fy*12});if(r.trail.length>260)r.trail.shift();
  // apex: drift through the inside of a corner
  if(r.phase==='go')for(const ap of T.apex){if(r.apexHit.has(ap.i))continue;let d=r.idx-ap.i;if(d>T.N/2)d-=T.N;else if(d<-T.N/2)d+=T.N;
-  if(Math.abs(d)<=3){const lat=(r.x-T.P[ap.i].x)*T.nx[ap.i]+(r.y-T.P[ap.i].y)*T.ny[ap.i];if(lat*ap.s>HW*.15){r.apexHit.add(ap.i);if(r.drift)r.charge+=.9;r.combo++;r.F=Math.min(1,r.F+.04*mult());r.assist=Math.min(1,r.assist+ASSIST_STEP);
+  if(Math.abs(d)<=3){const lat=(r.x-T.P[ap.i].x)*T.nx[ap.i]+(r.y-T.P[ap.i].y)*T.ny[ap.i];if(lat*ap.s>HW*.15){r.apexHit.add(ap.i);r.apexN++;if(r.drift)r.charge+=.9;r.combo++;r.F=Math.min(1,r.F+.04*mult());r.assist=Math.min(1,r.assist+ASSIST_STEP);
    // perfect: right on the inside kerb, where the racing line touches the corner
    if(lat*ap.s>HW*.55){pop('PERFECT APEX','#fff',.9);r.white=.3;r.kick=1;}else pop('APEX  ·  ASSIST '+Math.round(r.assist/ASSIST_STEP),hsl(T.hue+180,100,70),.9);sApex(r.combo);}}}
  // ghost path and the split times at each apex for this lap
@@ -353,11 +407,12 @@ function stepRace(dt){
   const lp=r.prog-r.lapsDone*T.N,bs=(records[T.id]||{}).splits||[];
   while(r.splits.length<T.apex.length&&lp>=T.apex[r.splits.length].i){if(r.splits.length<bs.length){r.delta=lt-bs[r.splits.length];r.deltaT=2;r.deltaLap=false;}r.splits.push(lt);}}
  if(r.phase==='go'&&r.prog>=(r.lapsDone+1)*T.N)lapDone();
+ if(r.tut&&r.phase==='go')tutTick(dt,inp);
  camFollow(dt);
 }
 function lapDone(){
  const r=R,T=r.T,lt=r.time-r.lapStart;r.laps.push(lt);r.lapStart=r.time;r.lapsDone++;
- const rec=records[T.id]||(records[T.id]={});
+ const rec=r.tut?{}:(records[T.id]||(records[T.id]={}));
  if(rec.lap!=null){r.delta=lt-rec.lap;r.deltaT=2.5;r.deltaLap=true;}
  if(rec.lap==null||lt<rec.lap){rec.lap=lt;r.newLap=true;pop('NEW BEST LAP','#fff',1.6);rec.ghost=r.ghostBuf;rec.splits=r.splits;}
  r.ghostBuf=[];r.splits=[];
@@ -366,7 +421,7 @@ function lapDone(){
  r.cleanLap=true;r.apexHit.clear();sLap();
  if(r.lapsDone===r.lapsN-1)pop('FINAL LAP','#ffd23d',1.6);
  if(r.lapsDone>=r.lapsN){r.phase='finish';if(r.bot)r.place=r.bot.done?2:1;r.total=r.time;const tk='total'+r.lapsN;if(rec[tk]==null||r.total<rec[tk]){rec[tk]=r.total;r.newTotal=true;}r.fin=0;endDrift(false);}
- G.dirty=true;   // written once the race stops: the ghost makes the save too big for the lap line
+ if(!r.tut)G.dirty=true;   // written once the race stops: the ghost makes the save too big for the lap line
 }
 
 // ---------- drawing helpers ----------
@@ -613,12 +668,39 @@ function renderRace(dt){
  flashes(r,dt);
  hudRace(u,spd,kh);
 }
+// rally-style call for the next corner, top centre: arrow, severity 1 (hairpin) .. 6 (flat), distance to the entry
+const PACE_C=['','#ff3d5a','#ff7a2f','#ffc23d','#e8ff5a','#7dff8a','#3dffd0'];
+function paceIcon(cx,cy,s,dir,sev,c){
+ const a=[0,2.9,2.3,1.85,1.4,1,.65][sev],rr=s*(.14+.055*sev),y1=cy+s*.08,x0=cx-dir*Math.min(rr*(1-Math.cos(a)),rr*2)/2;
+ const ang=dir>0?Math.PI+a:-a,ex=x0+dir*rr+rr*Math.cos(ang),ey=y1+rr*Math.sin(ang),tx=dir>0?-Math.sin(ang):Math.sin(ang),ty=dir>0?Math.cos(ang):-Math.cos(ang),hs=s*.2;
+ ctx.strokeStyle=c;ctx.lineWidth=s*.13;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x0,cy+s*.45);ctx.lineTo(x0,y1);
+ if(dir>0)ctx.arc(x0+rr,y1,rr,Math.PI,ang,false);else ctx.arc(x0-rr,y1,rr,0,ang,true);ctx.stroke();ctx.lineCap='butt';
+ ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(ex+tx*hs,ey+ty*hs);ctx.lineTo(ex-ty*hs*.75,ey+tx*hs*.75);ctx.lineTo(ex+ty*hs*.75,ey-tx*hs*.75);ctx.closePath();ctx.fill();
+}
+function paceHud(u,top,leftEnd,rightStart,lowY){
+ const r=R,T=r.T,C=T.corners,N=T.N;if(!C.length||r.phase==='finish')return;
+ let ci=0,bd=1e9;for(let i=0;i<C.length;i++){const d=(C[i].a-r.idx+N)%N;if(d<bd){bd=d;ci=i;}}   // next corner until its tightest point is passed
+ const c=C[ci],ds=(c.s-r.idx+N)%N,m=ds<=bd?ds*STEP/1.7:0,nx=C[(ci+1)%C.length],chain=C.length>1&&((nx.s-c.e+N)%N)*STEP/1.7<100;
+ const w=112*u,h=64*u,cx=W/2,y=(cx-w/2>=leftEnd+8*u&&cx+w/2<=rightStart-8*u)?top:lowY,col=PACE_C[c.sev],near=m<45;
+ slab(cx-w/2,y,w,h,12*u,'r','rgba(0,0,0,.8)');if(near){ctx.strokeStyle=col;ctx.lineWidth=2*u;ctx.stroke();}
+ paceIcon(cx-w/2+30*u,y+h/2,40*u,c.dir,c.sev,col);
+ txt((c.dir>0?'R':'L')+c.sev,cx+w/2-14*u,y+24*u,28*u,'right',col);
+ txt(m>0?Math.round(m/10)*10+' M':'NOW',cx+w/2-14*u,y+48*u,12*u,'right',near?'#fff':'rgba(255,255,255,.7)');
+ if(chain){const t='INTO '+(nx.dir>0?'R':'L')+nx.sev,cs=12*u,cw=tw(t,cs)+24*u;slab(cx-cw/2,y+h+4*u,cw,20*u,6*u,'r','rgba(0,0,0,.75)');txt(t,cx+3*u,y+h+14*u,cs,'center',PACE_C[nx.sev]);}
+}
+function tutCard(u,r){
+ const st=TUT_STEPS[r.tutStep],live=r.tutStep===2||(r.tutStep===1&&r.drift),sub=r.tutStep===1&&r.drift&&r.lvl===0?'KEEP HOLDING…':st[1];
+ const ts=fit(st[0],22*u,W-60*u),ss=fit(sub,12*u,W-60*u),w=Math.max(tw(st[0],ts),tw(sub,ss))+48*u,y=H*.52;
+ slab(W/2-w/2,y-30*u,w,62*u,14*u,'r','rgba(0,0,0,.82)');ctx.strokeStyle=hsl(r.T.hue,100,62,live?.5+.5*A.pulse:.6);ctx.lineWidth=2*u;ctx.stroke();
+ txt(st[0],W/2+4*u,y-10*u,ts,'center','#fff');txt(sub,W/2+4*u,y+14*u,ss,'center',hsl(r.T.hue,100,78));
+ const n=TUT_STEPS.length-1;if(r.tutStep<n)for(let i=0;i<n;i++){poly(W/2+(i-(n-1)/2)*16*u,y+44*u,4,i===r.tutStep?6*u:4*u,Math.PI/4);ctx.fillStyle=i<=r.tutStep?'#fff':'rgba(255,255,255,.3)';ctx.fill();}
+}
 function hudRace(u,spd,kh){
  const r=R,T=r.T;
  // top-right: lap, current lap time, best lap
  const right=W-INS.r-14*u,top=INS.t+12*u,s1=30*u,s2=20*u,s3=14*u;
  const pos=!r.bot?0:r.phase==='finish'?r.place:(r.bot.done||r.bot.s>r.prog?2:1);
- const lapTxt=(pos?'P'+pos+'  ':'')+'LAP '+Math.min(r.lapsDone+1,r.lapsN)+'/'+r.lapsN;
+ const lapTxt=r.tut?'TUTORIAL':(pos?'P'+pos+'  ':'')+'LAP '+Math.min(r.lapsDone+1,r.lapsN)+'/'+r.lapsN;
  const cur=r.phase==='count'?0:r.phase==='finish'?r.total:r.time-r.lapStart;
  const curTxt=r.phase==='finish'?'TOTAL '+fmt(cur):fmt(cur),bestTxt='BEST '+fmt(r.best);
  const bw=Math.max(tw(lapTxt,s1),tw(curTxt,s2),tw(bestTxt,s3))+30*u,bh=s1+s2+s3+30*u;
@@ -632,10 +714,13 @@ function hudRace(u,spd,kh){
  const pb=46*u;
  button(INS.l+12*u,top,pb,pb,'',()=>{G.overlay='pause';},{slant:10*u});
  ctx.fillStyle='#fff';ctx.fillRect(INS.l+12*u+pb/2-7*u,top+pb/2-9*u,5*u,18*u);ctx.fillRect(INS.l+12*u+pb/2+3*u,top+pb/2-9*u,5*u,18*u);
- // instant restart
- {const rx=INS.l+24*u+pb,cx=rx+pb/2+2*u,cy=top+pb/2,rr=9*u,a0=-Math.PI*.3;button(rx,top,pb,pb,'',restart,{slant:10*u});
+ // instant restart; in the tutorial the slot holds SKIP TUTORIAL instead
+ let leftEnd=INS.l+24*u+pb*2;
+ if(r.tut){const ss=13*u,sw=tw('SKIP TUTORIAL',ss)+30*u;button(INS.l+24*u+pb,top,sw,pb,'SKIP TUTORIAL',endTutorial,{size:ss,slant:10*u});leftEnd=INS.l+24*u+pb+sw;}
+ else{const rx=INS.l+24*u+pb,cx=rx+pb/2+2*u,cy=top+pb/2,rr=9*u,a0=-Math.PI*.3;button(rx,top,pb,pb,'',restart,{slant:10*u});
   ctx.strokeStyle='#fff';ctx.lineWidth=3.5*u;ctx.lineCap='round';ctx.beginPath();ctx.arc(cx,cy,rr,a0,Math.PI*1.35);ctx.stroke();ctx.lineCap='butt';
   const tx=cx+Math.cos(a0)*rr,ty=cy+Math.sin(a0)*rr;ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(tx-7*u,ty-5*u);ctx.lineTo(tx+6*u,ty-3*u);ctx.lineTo(tx,ty+7*u);ctx.closePath();ctx.fill();}
+ paceHud(u,top,leftEnd,right-bw,top+bh+38*u);
  // bottom centre: flow + speed + drift charge
  const bwid=Math.min(W*.46,300*u),bx=W/2-bwid/2,byy=H-INS.b-26*u;
  slab(bx-12*u,byy-30*u,bwid+24*u,44*u,10*u,'r','rgba(0,0,0,.65)');
@@ -651,7 +736,8 @@ function hudRace(u,spd,kh){
   ctx.strokeStyle=c;ctx.lineWidth=5*u;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(ex-sd*14*u,cy-22*u);ctx.lineTo(ex,cy);ctx.lineTo(ex-sd*14*u,cy+22*u);ctx.stroke();ctx.lineCap='butt';
   if(r.drift&&r.dDir===sd)txt('DRIFT',ex-sd*30*u,cy-38*u,12*u,'center','rgba(255,255,255,.75)');}
  // guides at the start
- if(r.best==null&&(r.phase==='count'||(r.lapsDone===0&&r.time<3))){const al=r.phase==='count'?.85:Math.max(0,1-r.time/3)*.85;
+ if(r.tut)tutCard(u,r);
+ else if(r.best==null&&(r.phase==='count'||(r.lapsDone===0&&r.time<3))){const al=r.phase==='count'?.85:Math.max(0,1-r.time/3)*.85;
   ctx.strokeStyle=`rgba(255,255,255,${al*.25})`;ctx.setLineDash([8,10]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(W/2,H*.3);ctx.lineTo(W/2,H*.86);ctx.stroke();ctx.setLineDash([]);
   const gs=fit('HOLD LONGER = DRIFT',14*u,W*.42);
   txt('TAP = LEFT',W*.25,H*.6,gs,'center',`rgba(255,255,255,${al})`);txt('HOLD LONGER = DRIFT',W*.25,H*.6+20*u,gs,'center',`rgba(255,255,255,${al})`);
@@ -712,7 +798,7 @@ cv.addEventListener('pointerdown',e=>{
  const x=e.clientX,y=e.clientY;
  for(let i=UI.length-1;i>=0;i--){const b=UI[i];if(G.overlay&&!b.ov)continue;if(x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h){sClick();b.fn();return;}}
  if(G.overlay)return;
- if(G.state==='title'){sClick();goSelect();return;}
+ if(G.state==='title'){sClick();leaveTitle();return;}
  if(G.state==='select'){G.swipe={id:e.pointerId,x0:x,y0:y};return;}
  if(G.state==='race'){if(x<W/2){if(!ptr.left)ptr.left={id:e.pointerId,ox:x,oy:y,x,y};}else if(!ptr.right)ptr.right={id:e.pointerId,x,y};}
 });
@@ -734,7 +820,7 @@ window.addEventListener('keydown',e=>{
  if(kl==='escape'||kl==='p'){if(G.overlay&&G.overlay!=='finish')G.overlay=null;else if(G.state==='race'&&!G.overlay)G.overlay='pause';else if(G.state==='select')G.state='title';return;}
  if(G.overlay){if(G.overlay==='finish'&&(kl==='enter'||kl==='r'))restart();return;}
  if(G.state==='race'&&kl==='r'){restart();return;}
- if(G.state==='title'&&(kl==='enter'||kl===' '))goSelect();
+ if(G.state==='title'&&(kl==='enter'||kl===' '))leaveTitle();
  else if(G.state==='select'){if(kl==='arrowleft')changeSel(-1);else if(kl==='arrowright')changeSel(1);else if(kl==='enter'||kl===' ')tryStart();}
 });
 window.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));

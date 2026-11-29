@@ -46,6 +46,14 @@ Font: [Russo One](https://fonts.google.com/specimen/Russo+One) by Jovanny Lemona
 
 Track layouts are stylised shapes inspired by real circuits. The circuit names belong to their owners.
 
+## v2.2
+
+A one-time tutorial after the first TAP TO START (steer, drift, boost, apex, corner calls), with
+SKIP TUTORIAL top-left. Rally-style corner calls at the top centre: arrow, severity 1 (hairpin) to
+6 (flat), the distance to the entry, and INTO for corners that follow straight on. Long straights
+now carry gentle esses, so the circuits keep their real outline but give more to drive; best laps
+and ghosts from earlier versions no longer match and start over.
+
 ## v2.1
 
 Instant restart (no countdown), 1/3/5-lap races, a best-lap ghost, live splits at every apex,
