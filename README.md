@@ -6,7 +6,7 @@ A neon, arcade drift racer for phones. One file of HTML5 canvas (`index.html`), 
 
 <p>
   <img src="docs/tracks.jpg" alt="Track select screen showing the Monaco layout" width="300">
-  <img src="docs/race.jpg" alt="Top-down race view at the start line" width="300">
+  <img src="docs/race.jpg" alt="Top-down race view with a corner call and a perfect apex" width="300">
 </p>
 
 ## Play
